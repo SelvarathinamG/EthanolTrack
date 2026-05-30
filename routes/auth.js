@@ -12,11 +12,115 @@ const Aadhaar = require('../models/Aadhaar');
 const { sendTokenResponse } = require('../utils/jwtToken');
 const { generateQRCode } = require('../utils/qrCode');
 const { hashAadhaar } = require('../utils/aadhaarHash');
+const { createAndSendOTP, verifyOTP, hasVerifiedOTP } = require('../utils/otpService');
 const {
   validateUserRegistration,
   validateLogin,
   validateVendorRegistration
 } = require('../middleware/validators');
+
+/**
+ * @route   POST /api/auth/send-otp
+ * @desc    Send OTP to mobile number
+ * @access  Public
+ */
+router.post('/send-otp', async (req, res, next) => {
+  try {
+    const { mobile, email, aadhaar } = req.body;
+
+    // Validate inputs
+    if (!mobile || !email || !aadhaar) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mobile number, email, and Aadhaar are required'
+      });
+    }
+
+    // Validate mobile format
+    if (!/^[0-9]{10}$/.test(mobile)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid mobile number format'
+      });
+    }
+
+    // Verify Aadhaar data first
+    const verification = await Aadhaar.verifyAadhaarData(aadhaar, email, mobile);
+    
+    if (!verification.valid) {
+      return res.status(400).json({
+        success: false,
+        message: verification.message,
+        isUnderage: verification.isUnderage || false,
+        age: verification.age
+      });
+    }
+
+    // Check if user already exists
+    const aadhaarHash = hashAadhaar(aadhaar);
+    const existingUser = await User.findOne({
+      $or: [{ email }, { aadhaarHash }]
+    });
+
+    if (existingUser) {
+      return res.status(400).json({
+        success: false,
+        message: 'User with this email or Aadhaar already exists'
+      });
+    }
+
+    // Send OTP
+    const result = await createAndSendOTP(mobile, email);
+
+    if (!result.success) {
+      return res.status(500).json(result);
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'OTP sent successfully to your mobile number',
+      expiresIn: result.expiresIn
+    });
+
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * @route   POST /api/auth/verify-otp
+ * @desc    Verify OTP
+ * @access  Public
+ */
+router.post('/verify-otp', async (req, res, next) => {
+  try {
+    const { mobile, email, otp } = req.body;
+
+    // Validate inputs
+    if (!mobile || !email || !otp) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mobile number, email, and OTP are required'
+      });
+    }
+
+    // Verify OTP
+    const result = await verifyOTP(mobile, email, otp);
+
+    if (!result.success) {
+      return res.status(400).json(result);
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'OTP verified successfully! You can now complete registration.',
+      verified: true
+    });
+
+  } catch (error) {
+    next(error);
+  }
+});
 
 /**
  * @route   POST /api/auth/user/register
@@ -26,6 +130,17 @@ const {
 router.post('/user/register', validateUserRegistration, async (req, res, next) => {
   try {
     const { name, email, password, aadhaar, mobile } = req.body;
+
+    // Check if OTP has been verified
+    const otpVerified = await hasVerifiedOTP(mobile, email);
+    
+    if (!otpVerified) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please verify your mobile number with OTP first',
+        requiresOTP: true
+      });
+    }
 
     // Verify Aadhaar data against database
     const verification = await Aadhaar.verifyAadhaarData(aadhaar, email, mobile);

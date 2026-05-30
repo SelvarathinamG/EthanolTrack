@@ -497,3 +497,10 @@ For support, email support@alcosecure.com or open an issue in the repository.
 git status
 git commit -m "Update README documentation"
 git push origin main
+
+
+npm start - Run the server
+npm run dev - Run with nodemon (auto-restart)
+npm run seed - Seed database with data
+npm run seed-aadhaar - Seed Aadhaar data
+npm run setup - Run setup script

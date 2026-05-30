@@ -8,6 +8,7 @@
     "dev": "nodemon server.js",
     "seed": "node utils/seedData.js",
     "seed-aadhaar": "node utils/seedAadhaarData.js",
+    "update-aadhaar-mobiles": "node utils/updateAadhaarMobiles.js",
     "setup": "node utils/setupAlcosecure.js"
   },
   "keywords": [

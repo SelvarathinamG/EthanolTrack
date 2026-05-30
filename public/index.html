@@ -58,7 +58,12 @@
                     </div>
                 </div>
                 <div class="col-lg-6 mt-5 mt-lg-0">
-                    <img src="https://via.placeholder.com/500x400/4A90E2/ffffff?text=QR+Code+Scanningpng" alt="QR Code" class="img-fluid rounded shadow">
+                    <div class="hero-logo-block">
+                        <div class="hero-logo" aria-label="AlcoSecure QR Logo" role="img">
+                            <i class="fas fa-qrcode hero-logo-icon"></i>
+                        </div>
+                        <h2 class="hero-logo-name mt-3 mb-0">AlcoSecure</h2>
+                    </div>
                 </div>
             </div>
         </div>
@@ -218,27 +223,50 @@
                             <form id="userRegisterForm">
                                 <div class="mb-3">
                                     <label class="form-label">Full Name</label>
-                                    <input type="text" class="form-control" name="name" required>
+                                    <input type="text" class="form-control" name="name" id="registerName" required>
                                 </div>
                                 <div class="mb-3">
                                     <label class="form-label">Email</label>
-                                    <input type="email" class="form-control" name="email" required>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label">Mobile Number</label>
-                                    <input type="text" class="form-control" name="mobile" pattern="[0-9]{10}" maxlength="10" required>
-                                    <small class="text-muted">10-digit mobile number (must match Aadhaar records)</small>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label">Password</label>
-                                    <input type="password" class="form-control" name="password" minlength="6" required>
+                                    <input type="email" class="form-control" name="email" id="registerEmail" required>
                                 </div>
                                 <div class="mb-3">
                                     <label class="form-label">Aadhaar Number</label>
-                                    <input type="text" class="form-control" name="aadhaar" pattern="[0-9]{12}" maxlength="12" required>
+                                    <input type="text" class="form-control" name="aadhaar" id="registerAadhaar" pattern="[0-9]{12}" maxlength="12" required>
                                     <small class="text-muted">12-digit Aadhaar number (stored securely as hash)</small>
                                 </div>
-                                <button type="submit" class="btn btn-primary w-100">Register</button>
+                                <div class="mb-3">
+                                    <label class="form-label">Mobile Number</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" name="mobile" id="registerMobile" pattern="[0-9]{10}" maxlength="10" required>
+                                        <button type="button" class="btn btn-outline-primary" id="sendOtpBtn">
+                                            <i class="fas fa-paper-plane"></i> Send OTP
+                                        </button>
+                                    </div>
+                                    <small class="text-muted">10-digit mobile number (must match Aadhaar records)</small>
+                                </div>
+                                <div class="mb-3" id="otpVerificationSection" style="display: none;">
+                                    <label class="form-label">Enter OTP</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="otpInput" pattern="[0-9]{6}" maxlength="6" placeholder="Enter 6-digit OTP">
+                                        <button type="button" class="btn btn-success" id="verifyOtpBtn">
+                                            <i class="fas fa-check"></i> Verify OTP
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" id="otpTimer"></small>
+                                    <small class="text-success d-none" id="otpVerifiedMsg">
+                                        <i class="fas fa-check-circle"></i> Mobile number verified!
+                                    </small>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Password</label>
+                                    <input type="password" class="form-control" name="password" id="registerPassword" minlength="6" required>
+                                </div>
+                                <button type="submit" class="btn btn-primary w-100" id="registerSubmitBtn" disabled>
+                                    <i class="fas fa-user-plus"></i> Register
+                                </button>
+                                <small class="text-muted d-block text-center mt-2">
+                                    Please verify your mobile number with OTP to enable registration
+                                </small>
                             </form>
                         </div>
                     </div>

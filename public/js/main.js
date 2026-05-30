@@ -5,6 +5,167 @@
 
 const API_URL = 'http://localhost:5000/api';
 
+// OTP State
+let otpVerified = false;
+let otpTimerInterval = null;
+
+// Send OTP Button Handler
+document.getElementById('sendOtpBtn').addEventListener('click', async () => {
+    const email = document.getElementById('registerEmail').value;
+    const mobile = document.getElementById('registerMobile').value;
+    const aadhaar = document.getElementById('registerAadhaar').value;
+
+    // Validate inputs
+    if (!email || !mobile || !aadhaar) {
+        showMessage('userMessage', 'warning', 'Please fill in Email, Aadhaar, and Mobile Number first');
+        return;
+    }
+
+    if (!/^[0-9]{10}$/.test(mobile)) {
+        showMessage('userMessage', 'danger', 'Please enter a valid 10-digit mobile number');
+        return;
+    }
+
+    if (!/^[0-9]{12}$/.test(aadhaar)) {
+        showMessage('userMessage', 'danger', 'Please enter a valid 12-digit Aadhaar number');
+        return;
+    }
+
+    const sendOtpBtn = document.getElementById('sendOtpBtn');
+    const originalBtnText = sendOtpBtn.innerHTML;
+    sendOtpBtn.disabled = true;
+    sendOtpBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+
+    try {
+        const response = await fetch(`${API_URL}/auth/send-otp`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, mobile, aadhaar })
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            showMessage('userMessage', 'success', result.message);
+            
+            // Show OTP verification section
+            document.getElementById('otpVerificationSection').style.display = 'block';
+            document.getElementById('otpInput').focus();
+            
+            // Disable fields that shouldn't be changed after OTP is sent
+            document.getElementById('registerEmail').readOnly = true;
+            document.getElementById('registerMobile').readOnly = true;
+            document.getElementById('registerAadhaar').readOnly = true;
+            
+            // Start OTP timer (5 minutes)
+            startOtpTimer(300);
+            
+            // Change button to resend
+            sendOtpBtn.innerHTML = '<i class="fas fa-redo"></i> Resend OTP';
+            sendOtpBtn.disabled = false;
+        } else {
+            showMessage('userMessage', 'danger', result.message);
+            sendOtpBtn.innerHTML = originalBtnText;
+            sendOtpBtn.disabled = false;
+            
+            // Check if underage
+            if (result.isUnderage) {
+                showUnderageWarning(result.message, result.age);
+            }
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        showMessage('userMessage', 'danger', 'Failed to send OTP. Please try again.');
+        sendOtpBtn.innerHTML = originalBtnText;
+        sendOtpBtn.disabled = false;
+    }
+});
+
+// Verify OTP Button Handler
+document.getElementById('verifyOtpBtn').addEventListener('click', async () => {
+    const email = document.getElementById('registerEmail').value;
+    const mobile = document.getElementById('registerMobile').value;
+    const otp = document.getElementById('otpInput').value;
+
+    if (!otp || otp.length !== 6) {
+        showMessage('userMessage', 'warning', 'Please enter the 6-digit OTP');
+        return;
+    }
+
+    const verifyOtpBtn = document.getElementById('verifyOtpBtn');
+    const originalBtnText = verifyOtpBtn.innerHTML;
+    verifyOtpBtn.disabled = true;
+    verifyOtpBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verifying...';
+
+    try {
+        const response = await fetch(`${API_URL}/auth/verify-otp`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, mobile, otp })
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            otpVerified = true;
+            showMessage('userMessage', 'success', result.message);
+            
+            // Show verified message
+            document.getElementById('otpVerifiedMsg').classList.remove('d-none');
+            document.getElementById('otpTimer').classList.add('d-none');
+            
+            // Disable OTP input and verify button
+            document.getElementById('otpInput').readOnly = true;
+            verifyOtpBtn.disabled = true;
+            verifyOtpBtn.innerHTML = '<i class="fas fa-check"></i> Verified';
+            verifyOtpBtn.classList.remove('btn-success');
+            verifyOtpBtn.classList.add('btn-secondary');
+            
+            // Enable register button
+            document.getElementById('registerSubmitBtn').disabled = false;
+            
+            // Clear timer
+            if (otpTimerInterval) {
+                clearInterval(otpTimerInterval);
+            }
+        } else {
+            showMessage('userMessage', 'danger', result.message);
+            verifyOtpBtn.innerHTML = originalBtnText;
+            verifyOtpBtn.disabled = false;
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        showMessage('userMessage', 'danger', 'Verification failed. Please try again.');
+        verifyOtpBtn.innerHTML = originalBtnText;
+        verifyOtpBtn.disabled = false;
+    }
+});
+
+// OTP Timer Function
+function startOtpTimer(seconds) {
+    const timerElement = document.getElementById('otpTimer');
+    let remainingTime = seconds;
+    
+    const updateTimer = () => {
+        const minutes = Math.floor(remainingTime / 60);
+        const secs = remainingTime % 60;
+        timerElement.textContent = `OTP expires in ${minutes}:${secs.toString().padStart(2, '0')}`;
+        
+        if (remainingTime <= 0) {
+            clearInterval(otpTimerInterval);
+            timerElement.textContent = 'OTP expired. Please request a new one.';
+            timerElement.classList.add('text-danger');
+        } else {
+            timerElement.classList.remove('text-danger');
+        }
+        
+        remainingTime--;
+    };
+    
+    updateTimer();
+    otpTimerInterval = setInterval(updateTimer, 1000);
+}
+
 // User Login
 document.getElementById('userLoginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -43,6 +204,13 @@ document.getElementById('userLoginForm').addEventListener('submit', async (e) =>
 // User Registration
 document.getElementById('userRegisterForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+
+    // Check if OTP is verified
+    if (!otpVerified) {
+        showMessage('userMessage', 'warning', 'Please verify your mobile number with OTP first');
+        return;
+    }
+
     const formData = new FormData(e.target);
     const data = {
         name: formData.get('name'),
@@ -51,6 +219,12 @@ document.getElementById('userRegisterForm').addEventListener('submit', async (e)
         password: formData.get('password'),
         aadhaar: formData.get('aadhaar')
     };
+
+    // Disable submit button
+    const submitBtn = document.getElementById('registerSubmitBtn');
+    const originalBtnText = submitBtn.innerHTML;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Registering...';
 
     try {
         const response = await fetch(`${API_URL}/auth/user/register`, {
@@ -76,10 +250,14 @@ document.getElementById('userRegisterForm').addEventListener('submit', async (e)
             } else {
                 showMessage('userMessage', 'danger', result.message || 'Registration failed');
             }
+            submitBtn.innerHTML = originalBtnText;
+            submitBtn.disabled = false;
         }
     } catch (error) {
         console.error('Error:', error);
         showMessage('userMessage', 'danger', 'Connection error. Please try again.');
+        submitBtn.innerHTML = originalBtnText;
+        submitBtn.disabled = false;
     }
 });
 
